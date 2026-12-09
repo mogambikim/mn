@@ -26,8 +26,8 @@ python -m pytest -q
 
 ## Use
 
-1. Select one of the six new jurisdictions in the studio's **Jurisdiction** selector, or use its link on the landing page. The shared form is configured to show and order the fields visible in the supplied screenshots.
-2. Select **Test data**, then choose **Random record** to create synthetic values. New profile test IDs use `TEST-FL-`, `TEST-IL-`, `TEST-MS-`, `TEST-NY-`, `TEST-WA-`, or `TEST-DC-` followed by random hex digits. These are not official license numbers.
+1. Select one of the seven jurisdiction profiles in the studio's **Jurisdiction** selector, or use its link on the landing page. The shared form is configured to show and order the fields visible in the supplied screenshots.
+2. Select **Test data**, then choose **Random record** to create synthetic values. Florida, Illinois, Mississippi, New York, Washington, and District of Columbia IDs use `TEST-XX-` markers; Virginia sample IDs use a synthetic letter plus eight digits to match its screenshot format. None are official license numbers.
 3. Use **Generate Barcode** when ready. The preview, PNG/PDF downloads, encoded payload, parsed field table, XML, and round-trip scan status are shown.
 4. To scan an existing barcode, choose the intended profile before scanning. The app does not infer a jurisdiction from the address or claim issuer verification. Parsed AAMVA field values remain inspectable and editable before generation.
 5. Switch between **Manual Entry** and **Scan Existing Barcode**. Select an image to preview it, then use **Scan Barcode**. Review the raw payload and decoded field-ID table; **Update Fields** copies the parsed values into the existing form without generating a barcode. Missing values are cleared, not filled with invented defaults. **Clear Fields** clears the form.
@@ -42,14 +42,14 @@ Generation and strict structured parsing support the **AAMVA DL/ID standard data
 
 `/api/decode` reports successful generic PDF417 decoding separately from whether the decoded payload passes AAMVA v09 validation. `/api/parse` validates a raw payload; issuer authentication is deliberately not performed. Image decoding uses its bundled `zxing-cpp` dependency; ZBar and Java are optional fallback runtimes.
 
-The six profile layouts and visible tooltip notes were transcribed from the provided PDF screenshots. The PDF does not show Florida revision-date selector options, and jurisdiction-specific ID-generation rules and issuer metadata have not been independently verified. These rules are not implemented; generated IDs are synthetic `TEST-XX-...` markers. REAL ID, Safe Driver, and Veteran selections are UI-only because a verified AAMVA field mapping was not provided. No profile-specific physical-scanner fixture was supplied; the generic AAMVA v09 decoder remains shared.
+The profile layouts and visible tooltip notes were transcribed from the supplied screenshots. The PDF does not show Florida revision-date selector options, and jurisdiction-specific ID-generation rules and issuer metadata have not been independently verified. Virginia's screenshot formats are implemented for synthetic form values; they do not authenticate a real credential or reproduce a verified issuer algorithm. Other generated profile IDs use synthetic `TEST-XX-...` markers. REAL ID, Safe Driver, and Veteran selections are UI-only because a verified AAMVA field mapping was not provided. No profile-specific physical-scanner fixture was supplied; the generic AAMVA v09 decoder remains shared.
 
 ## HTTP endpoints
 
-- `POST /api/generate` — JSON object with `fields`, optional `profile` (one of the six profile IDs), `settings`, XML schema (`xml_schema`), and `record_source`.
+- `POST /api/generate` — JSON object with `fields`, optional `profile` (one of the seven profile IDs), `settings`, XML schema (`xml_schema`), and `record_source`.
 - `POST /api/decode` — multipart image upload in field `image`.
 - `POST /api/parse` — JSON object with raw `payload` and optional `xml_schema`.
-- `GET /api/random-record?profile=<profile-id>` and `GET /api/random-field/<field>?profile=<profile-id>` — generate conspicuously synthetic profile test identifiers; `POST /api/calculate` remains the derived-field helper.
+- `GET /api/random-record?profile=<profile-id>` and `GET /api/random-field/<field>?profile=<profile-id>` — generate conspicuously synthetic profile values; `POST /api/calculate` remains the derived-field helper.
 
 ## Notes
 

@@ -172,6 +172,7 @@ def validate_fields(
     record_source: str = "test",
     required_fields: set[str] | list[str] | None = None,
     synthetic_id_prefix: str | None = None,
+    allow_historical_issue_date: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     for name, value in fields.items():
@@ -184,6 +185,7 @@ def validate_fields(
     license_number = str(fields.get("license_number", "")).strip()
     license_patterns = (
         r"[A-Za-z][0-9]{7}",
+        r"[A-Za-z][0-9]{8}",
         r"[0-9]{7}",
         r"[A-Za-z][0-9]{12}",
         r"[0-9]{8}",
@@ -208,8 +210,14 @@ def validate_fields(
     issue_value = normalize_date(fields.get("issue_date"))
     try:
         issue_date = datetime.strptime(issue_value, "%m%d%Y").date()
-        if record_source == "test" and (issue_date < date(2025, 10, 20) or issue_date > date.today()):
-            errors.append("Issue date must be from 10/20/2025 through today.")
+        if record_source == "test" and (
+            (not allow_historical_issue_date and issue_date < date(2025, 10, 20))
+            or issue_date > date.today()
+        ):
+            if allow_historical_issue_date:
+                errors.append("Issue date cannot be in the future.")
+            else:
+                errors.append("Issue date must be from 10/20/2025 through today.")
     except ValueError:
         pass
     return errors

@@ -178,6 +178,11 @@ function collectPayload() {
     if (activeFields && !activeFields.has(key)) continue;
     fields[key] = value;
   }
+  if (profileConfig?.combinedFirstMiddle) {
+    const [firstName, ...middleParts] = String(fields.first_name || "").split(",");
+    fields.first_name = firstName.trim();
+    fields.middle_name = middleParts.join(",").trim();
+  }
   return {
     fields,
     profile: profileConfig?.jurisdictionProfile ? countyTemplate : "",
@@ -275,7 +280,12 @@ async function randomField(fieldName) {
   if (countyTemplate && countyConfigs[countyTemplate]) {
     const countyValue = randomCountyField(fieldName);
     if (countyValue !== null) {
+      if (countyValue === "") return;
       form.elements[fieldName].value = countyValue;
+      if (["birth_date", "issue_date", "expiry_date"].includes(fieldName)) syncDatePickers();
+      if (fieldName === "issue_date" || (countyTemplate === "virginia" && fieldName === "birth_date")) {
+        scheduleDerivedCalculation(true);
+      }
       updateFormPreview();
       return;
     }
@@ -309,6 +319,9 @@ async function randomField(fieldName) {
       syncDatePickers();
     }
     if (fieldName === "issue_date") {
+      scheduleDerivedCalculation(true);
+    }
+    if (countyTemplate === "virginia" && fieldName === "birth_date") {
       scheduleDerivedCalculation(true);
     }
     if (fieldName === "expiry_date" || fieldName === "license_number") {
@@ -362,7 +375,28 @@ function randomCountyField(fieldName) {
     if (fieldName === "document_discriminator") return `${randomDigits(7)} ${randomDigits(3)}${issue.slice(6, 8)}${issue.slice(0, 4)}${randomLetters(3)}-${Math.floor(Math.random() * 2)}`;
     if (fieldName === "audit_info") return randomDigits(10);
   }
+  if (countyTemplate === "virginia") {
+    if (fieldName === "license_number") return `${randomLetters(1)}${randomDigits(8)}`;
+    if (fieldName === "first_name") {
+      const firstNames = ["Donald", "John", "Maria", "James", "Emily", "David"];
+      const middleNames = ["James", "Mark", "Lee", "Ann", "Rose", "Ray"];
+      return `${randomChoice(firstNames)},${randomChoice(middleNames)}`;
+    }
+    if (fieldName === "expiry_date") {
+      return virginiaExpiryFromBirthAndIssue(
+        birth,
+        issue,
+        countyConfigs[countyTemplate].expiryYearsAfterIssue,
+      );
+    }
+    if (fieldName === "audit_info") return `00601${randomDigits(11)}`;
+    if (fieldName === "document_discriminator") return `0${randomDigits(8)}`;
+  }
   return null;
+}
+
+function randomChoice(values) {
+  return values[Math.floor(Math.random() * values.length)];
 }
 
 function randomLetters(length) {
@@ -378,6 +412,31 @@ function expiryFromBirthAndIssue(birthDate, issueDate, yearsAfterIssue) {
   if (birthDigits.length !== 8 || issueDigits.length !== 8) return "";
   const year = Number(issueDigits.slice(4, 8)) + yearsAfterIssue;
   return `${birthDigits.slice(0, 4)}${year}`;
+}
+
+function virginiaExpiryFromBirthAndIssue(birthValue, issueValue, yearsAfterIssue) {
+  const birthDigits = birthValue.replace(/\D/g, "");
+  const issueDigits = issueValue.replace(/\D/g, "");
+  if (birthDigits.length !== 8 || issueDigits.length !== 8) return "";
+
+  const birthMonth = Number(birthDigits.slice(0, 2));
+  const birthDay = Number(birthDigits.slice(2, 4));
+  const birthYear = Number(birthDigits.slice(4, 8));
+  const issueMonth = Number(issueDigits.slice(0, 2));
+  const issueDay = Number(issueDigits.slice(2, 4));
+  const issueYear = Number(issueDigits.slice(4, 8));
+  const birthDate = new Date(birthYear, birthMonth - 1, birthDay);
+  const issueDate = new Date(issueYear, issueMonth - 1, issueDay);
+  if (
+    birthDate.getFullYear() !== birthYear || birthDate.getMonth() !== birthMonth - 1 ||
+    birthDate.getDate() !== birthDay || issueDate.getFullYear() !== issueYear ||
+    issueDate.getMonth() !== issueMonth - 1 || issueDate.getDate() !== issueDay
+  ) return "";
+
+  const expiryYear = issueYear + yearsAfterIssue;
+  const lastValidDay = new Date(expiryYear, birthMonth, 0).getDate();
+  const expiryDay = Math.min(birthDay, lastValidDay);
+  return `${String(birthMonth).padStart(2, "0")}${String(expiryDay).padStart(2, "0")}${expiryYear}`;
 }
 
 function expiryFromIssue(issueDate) {
@@ -475,9 +534,18 @@ function applyCountyTemplate() {
     const hint = wrapper?.querySelector(".hint");
     if (hint) hint.dataset.info = message;
   }
+  document.querySelectorAll(".hint").forEach((hint) => {
+    hint.hidden = !hint.dataset.info;
+  });
   for (const [fieldName, labelText] of Object.entries(config.labels || {})) {
     const label = document.querySelector(`label[for="${fieldName}"]`);
     if (label?.firstChild) label.firstChild.textContent = `${labelText} `;
+  }
+  for (const [fieldName, placeholder] of Object.entries(config.placeholders || {})) {
+    if (form.elements[fieldName]) form.elements[fieldName].placeholder = placeholder;
+  }
+  if (config.allowHistoricalIssueDate) {
+    document.querySelector('[data-date-target="issue_date"]')?.removeAttribute("min");
   }
   syncDatePickers();
   updateFormPreview();
@@ -570,6 +638,12 @@ async function randomRecord() {
     if (input) input.value = value;
   }
   const profileConfig = countyConfigs[countyTemplate];
+  if (profileConfig?.combinedFirstMiddle) {
+    const firstName = form.elements.first_name.value.trim();
+    const middleName = form.elements.middle_name.value.trim();
+    form.elements.first_name.value = middleName ? `${firstName},${middleName}` : firstName;
+    form.elements.middle_name.value = "";
+  }
   for (const [key, value] of Object.entries(profileConfig?.defaults || {})) {
     if (form.elements[key]) form.elements[key].value = value;
   }
@@ -603,6 +677,9 @@ document.querySelectorAll(".date-picker").forEach((picker) => {
     const target = form.elements[picker.dataset.dateTarget];
     if (target) target.value = isoToMmddyyyy(picker.value);
     if (picker.dataset.dateTarget === "issue_date") scheduleDerivedCalculation(true);
+    if (countyTemplate === "virginia" && picker.dataset.dateTarget === "birth_date") {
+      scheduleDerivedCalculation(true);
+    }
     if (picker.dataset.dateTarget === "expiry_date") scheduleDerivedCalculation(false);
     updateFormPreview();
   });
@@ -613,6 +690,9 @@ form.elements.license_number.addEventListener("input", () => {
 form.elements.issue_date.addEventListener("input", () => {
   syncDatePickers();
   scheduleDerivedCalculation(true);
+});
+form.elements.birth_date.addEventListener("input", () => {
+  if (countyTemplate === "virginia") scheduleDerivedCalculation(true);
 });
 form.elements.expiry_date.addEventListener("input", () => {
   syncDatePickers();

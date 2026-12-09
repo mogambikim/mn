@@ -19,9 +19,15 @@ from barcode_studio.calculations import (
     calculate_dd,
     calculate_icn,
     document_number_from_license,
+    expiry_from_birth_and_issue,
     expiry_from_issue,
 )
 from barcode_studio.random_data import random_field, random_record
+from barcode_studio.random_data import (
+    random_virginia_dd,
+    random_virginia_icn,
+    random_virginia_license_number,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -219,6 +225,40 @@ JURISDICTION_PROFILES = {
         },
         "labels": {"document_discriminator": "DD", "audit_info": "Audit info"},
     },
+    "virginia": {
+        "name": "Virginia",
+        "countyName": "Virginia",
+        "abbreviation": "VA",
+        "order": [
+            "license_number", "last_name", "first_name", "address", "city", "zip_code",
+            "license_class", "sex", "donor", "birth_date", "issue_date", "expiry_date",
+            "audit_info", "document_discriminator", "restrictions", "endorsement", "height",
+            "weight", "eye_color", "hair_color",
+        ],
+        "combinedFirstMiddle": True,
+        "licenseNumberFormat": "letter_plus_8_digits",
+        "syntheticIdPrefix": "A",
+        "expiryYearsAfterIssue": 8,
+        "allowHistoricalIssueDate": True,
+        "placeholders": {
+            "license_number": "A12345678",
+            "first_name": "First,Middle",
+        },
+        "hints": {
+            "license_number": "Letter + 8 digits. You can click on the calculator icon to calculate number automatically!",
+            "first_name": "Enter First name or First + Middle separated by commas.",
+            "birth_date": "You need input the date in MMDDYYYY format",
+            "issue_date": "You need input the date in MMDDYYYY format",
+            "expiry_date": "Same month and day as in birth date. 8 years after the year of issue",
+            "audit_info": "'00601' + 11 digits. You can click on the calculator icon to calculate ICN automatically!",
+            "document_discriminator": "'0' + 8 digits. You can click on the calculator icon to calculate DD automatically!",
+        },
+        "labels": {
+            "first_name": "First & Middle name",
+            "audit_info": "ICN",
+            "document_discriminator": "DD",
+        },
+    },
 }
 
 
@@ -229,12 +269,15 @@ def build_jurisdiction_template(profile: dict) -> dict:
         field for field in visible
         if field not in OPTIONAL_PROFILE_FIELDS
     ]
+    active_fields = set(visible) | {"state", "country"}
+    if profile.get("combinedFirstMiddle"):
+        active_fields.add("middle_name")
     return {
         "jurisdictionProfile": True,
         "profileName": profile["name"],
         "abbreviation": abbreviation,
-        "syntheticIdPrefix": f"TEST-{abbreviation}-",
-        "activeFields": sorted(set(visible) | {"state", "country"}),
+        "syntheticIdPrefix": profile.get("syntheticIdPrefix", f"TEST-{abbreviation}-"),
+        "activeFields": sorted(active_fields),
         "requiredFields": required + ["state", "country"],
         "visibleExtras": [field for field in ("safe_driver", "is_real_id", "veteran") if field in visible],
         "hide": sorted(PROFILE_FIELDS - set(visible)),
@@ -242,16 +285,21 @@ def build_jurisdiction_template(profile: dict) -> dict:
         "defaults": {"state": abbreviation, "country": "USA"},
         "hints": profile["hints"],
         "labels": profile["labels"],
+        "combinedFirstMiddle": profile.get("combinedFirstMiddle", False),
+        "licenseNumberFormat": profile.get("licenseNumberFormat"),
+        "expiryYearsAfterIssue": profile.get("expiryYearsAfterIssue"),
+        "allowHistoricalIssueDate": profile.get("allowHistoricalIssueDate", False),
+        "placeholders": profile.get("placeholders", {}),
         "specificationNotes": [
             "Profile field layout is transcribed from the supplied template screenshot.",
-            "Jurisdiction-specific ID generation and issuer metadata are unverified and are not reproduced.",
+            "Displayed ID formats are used for synthetic samples; issuer rules and metadata are not verified.",
         ],
     }
 
 
 DEFAULT_COUNTIES.extend(
     {
-        "name": f"{profile['name']} ({profile['abbreviation']})",
+        "name": profile.get("countyName", f"{profile['name']} ({profile['abbreviation']})"),
         "status": "ready",
         "template": profile_id,
     }
@@ -293,6 +341,15 @@ DEFAULT_INSTRUCTIONS = {
         "audit_info": "10 digits. You can click on the calculator icon to calculate ICN automatically.",
         "expiry_date": "As of January 2019, 8 years, expires on birthday in 7th or 8th year; previously issued cards, 5 years.",
         "is_real_id": "Select whether this record is marked as REAL ID.",
+    },
+    "virginia": {
+        "license_number": "Letter + 8 digits. You can click on the calculator icon to calculate number automatically!",
+        "first_name": "Enter First name or First + Middle separated by commas.",
+        "birth_date": "You need input the date in MMDDYYYY format",
+        "issue_date": "You need input the date in MMDDYYYY format",
+        "expiry_date": "Same month and day as in birth date. 8 years after the year of issue",
+        "audit_info": "'00601' + 11 digits. You can click on the calculator icon to calculate ICN automatically!",
+        "document_discriminator": "'0' + 8 digits. You can click on the calculator icon to calculate DD automatically!",
     },
 }
 
@@ -594,6 +651,13 @@ def generate():
     if not isinstance(fields, dict):
         return jsonify({"ok": False, "errors": ["Fields must be provided as an object."]}), 400
     if profile:
+        if profile.get("combinedFirstMiddle"):
+            combined_name = str(fields.get("first_name", ""))
+            if "," in combined_name:
+                first_name, _, middle_name = combined_name.partition(",")
+                fields = dict(fields)
+                fields["first_name"] = first_name.strip()
+                fields["middle_name"] = middle_name.strip()
         active_fields = set(profile["activeFields"])
         fields = {name: value for name, value in fields.items() if name in active_fields}
     if record_source not in {"test", "external"}:
@@ -602,7 +666,11 @@ def generate():
         fields,
         record_source=record_source,
         required_fields=profile.get("requiredFields"),
-        synthetic_id_prefix=profile.get("syntheticIdPrefix"),
+        synthetic_id_prefix=(
+            None if profile.get("licenseNumberFormat") == "letter_plus_8_digits"
+            else profile.get("syntheticIdPrefix")
+        ),
+        allow_historical_issue_date=profile.get("allowHistoricalIssueDate", False),
     )
     if errors:
         return jsonify({"ok": False, "errors": errors}), 400
@@ -728,8 +796,19 @@ def api_random_record():
         return jsonify({"ok": False, "errors": ["The selected jurisdiction profile is not registered."]}), 400
     fields = random_record()
     if profile:
-        fields["license_number"] = f"{profile['syntheticIdPrefix']}{os.urandom(4).hex().upper()}"
+        if profile.get("licenseNumberFormat") == "letter_plus_8_digits":
+            fields["license_number"] = random_virginia_license_number()
+        else:
+            fields["license_number"] = f"{profile['syntheticIdPrefix']}{os.urandom(4).hex().upper()}"
         fields.update(profile["defaults"])
+        if profile.get("expiryYearsAfterIssue"):
+            fields["expiry_date"] = expiry_from_birth_and_issue(
+                fields.get("birth_date", ""),
+                fields.get("issue_date", ""),
+                profile["expiryYearsAfterIssue"],
+            )
+            fields["audit_info"] = random_virginia_icn()
+            fields["document_discriminator"] = random_virginia_dd()
     return jsonify({"ok": True, "fields": fields, "profile": profile_id or None})
 
 
@@ -740,7 +819,16 @@ def api_random_field(field_name: str):
     if profile_id and not profile.get("jurisdictionProfile"):
         return jsonify({"ok": False, "errors": ["The selected jurisdiction profile is not registered."]}), 400
     if profile and field_name == "license_number":
-        value = f"{profile['syntheticIdPrefix']}{os.urandom(4).hex().upper()}"
+        if profile.get("licenseNumberFormat") == "letter_plus_8_digits":
+            value = random_virginia_license_number()
+        else:
+            value = f"{profile['syntheticIdPrefix']}{os.urandom(4).hex().upper()}"
+        return jsonify({"ok": True, "field": field_name, "value": value})
+    if profile and profile.get("expiryYearsAfterIssue") and field_name == "audit_info":
+        value = random_virginia_icn()
+        return jsonify({"ok": True, "field": field_name, "value": value})
+    if profile and profile.get("expiryYearsAfterIssue") and field_name == "document_discriminator":
+        value = random_virginia_dd()
         return jsonify({"ok": True, "field": field_name, "value": value})
     return jsonify({"ok": True, "field": field_name, "value": random_field(field_name)})
 

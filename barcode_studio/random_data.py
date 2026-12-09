@@ -19,6 +19,18 @@ def random_license_number() -> str:
     return random.choice(string.ascii_uppercase) + "".join(random.choice(string.digits) for _ in range(7))
 
 
+def random_virginia_license_number() -> str:
+    return "A" + "".join(random.choice(string.digits) for _ in range(8))
+
+
+def random_virginia_icn() -> str:
+    return "00601" + "".join(random.choice(string.digits) for _ in range(11))
+
+
+def random_virginia_dd() -> str:
+    return "0" + "".join(random.choice(string.digits) for _ in range(8))
+
+
 def mmddyyyy(value: date) -> str:
     return value.strftime("%m%d%Y")
 

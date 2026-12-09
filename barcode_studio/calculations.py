@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import random
 from datetime import datetime
 
@@ -23,6 +24,17 @@ def expiry_from_issue(issue: str, years: int = 5) -> str:
     if not parsed:
         return ""
     return f"{parsed.month:02d}{parsed.day:02d}{parsed.year + years:04d}"
+
+
+def expiry_from_birth_and_issue(birth: str, issue: str, years_after_issue: int) -> str:
+    birth_date = parse_mmddyyyy(birth)
+    issue_date = parse_mmddyyyy(issue)
+    if not birth_date or not issue_date:
+        return ""
+    expiry_year = issue_date.year + years_after_issue
+    # Keep the birth month/day where possible; use the last valid day for leap-day births.
+    day = min(birth_date.day, calendar.monthrange(expiry_year, birth_date.month)[1])
+    return f"{birth_date.month:02d}{day:02d}{expiry_year:04d}"
 
 
 def calculate_dd(issue: str, expiry: str, document_number: str | None = None) -> str:

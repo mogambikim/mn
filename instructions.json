@@ -33,5 +33,14 @@
     "audit_info": "10 digits. You can click on the calculator icon to calculate ICN automatically.",
     "expiry_date": "As of January 2019, 8 years, expires on birthday in 7th or 8th year; previously issued cards, 5 years.",
     "is_real_id": "Select whether this record is marked as REAL ID."
+  },
+  "virginia": {
+    "license_number": "Letter + 8 digits. You can click on the calculator icon to calculate number automatically!",
+    "first_name": "Enter First name or First + Middle separated by commas.",
+    "birth_date": "You need input the date in MMDDYYYY format",
+    "issue_date": "You need input the date in MMDDYYYY format",
+    "expiry_date": "Same month and day as in birth date. 8 years after the year of issue",
+    "audit_info": "'00601' + 11 digits. You can click on the calculator icon to calculate ICN automatically!",
+    "document_discriminator": "'0' + 8 digits. You can click on the calculator icon to calculate DD automatically!"
   }
 }
