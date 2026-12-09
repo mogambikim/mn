@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 
 from flask import Flask, jsonify, render_template, request, send_file
 
@@ -32,9 +33,23 @@ from barcode_studio.random_data import (
 
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/tmp/barcode_outputs" if os.environ.get("VERCEL") else BASE_DIR / "outputs"))
-COUNTIES_PATH = BASE_DIR / "counties.json"
-INSTRUCTIONS_PATH = BASE_DIR / "instructions.json"
-TEMPLATES_PATH = BASE_DIR / "templates.json"
+STATE_DIR = Path(
+    os.environ.get(
+        "APP_STATE_DIR",
+        "/tmp/barcode_studio_state" if os.environ.get("VERCEL") else BASE_DIR,
+    )
+)
+STATE_DIR.mkdir(parents=True, exist_ok=True)
+if os.environ.get("VERCEL"):
+    for state_file in ("counties.json", "instructions.json", "templates.json"):
+        source = BASE_DIR / state_file
+        destination = STATE_DIR / state_file
+        if source.exists() and not destination.exists():
+            shutil.copyfile(source, destination)
+
+COUNTIES_PATH = STATE_DIR / "counties.json"
+INSTRUCTIONS_PATH = STATE_DIR / "instructions.json"
+TEMPLATES_PATH = STATE_DIR / "templates.json"
 OUTPUT_DIR.mkdir(exist_ok=True)
 
 app = Flask(__name__)

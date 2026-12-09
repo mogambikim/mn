@@ -54,5 +54,6 @@ The profile layouts and visible tooltip notes were transcribed from the supplied
 ## Notes
 
 - Records and generated files are processed by this local app; there is no issuer lookup or identity verification.
+- On Vercel, configuration files are copied to `/tmp` before edits so the read-only deployment bundle is not modified. Those edits and generated files are temporary per function instance; use persistent storage if editor changes must survive cold starts or serve across instances.
 - Scanned information is sensitive personal data. Avoid uploading data unless you have authorization, and delete generated/downloaded files when no longer needed.
 - `OUTPUT_DIR` can be set to change where generated files are stored.
