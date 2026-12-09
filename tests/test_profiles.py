@@ -28,7 +28,7 @@ def test_profile_pages_render_selector_and_profile_specific_form_configuration()
         assert response.status_code == 200
         assert f"data-template=\"{profile_id}\"" in page
         assert profile["name"] in page
-        assert "synthetic-profile-warning" in page
+        assert "SYNTHETIC TEST PROFILE" not in page
         assert "id=\"profile-picker\"" in page
 
 

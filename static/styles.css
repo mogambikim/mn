@@ -96,16 +96,6 @@ button.header-action {
   font-size: 13px;
 }
 
-.synthetic-warning {
-  margin-bottom: 12px;
-  border: 1px solid #f59e0b;
-  border-radius: 4px;
-  background: #fffbeb;
-  color: #92400e;
-  padding: 12px 14px;
-  text-align: center;
-  font: 700 13px/1.5 Arial, sans-serif;
-}
 
 .profile-picker {
   display: grid;

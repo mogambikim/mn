@@ -511,7 +511,6 @@ function applyCountyTemplate() {
   const config = countyConfigs[countyTemplate];
   if (!config) return;
   document.querySelector("#login-warning").hidden = !config.showLoginWarning;
-  document.querySelector("#synthetic-profile-warning").hidden = !config.jurisdictionProfile;
 
   document.querySelectorAll("[data-field]").forEach((field) => {
     const name = field.dataset.field;
